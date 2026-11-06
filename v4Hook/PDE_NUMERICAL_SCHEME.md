@@ -6,7 +6,7 @@ This note summarizes the value-function PDE and finite-difference method impleme
 
 The notebook computes a one-state value function \(V(t,s)\), where \(s\) is the staked-wealth state. Reading the drift, diffusion, reaction, and switching terms from `Uniswap_V3_MCA`, the controlled HJB equation is
 
-\[
+$$
 \begin{aligned}
 0={}&V_t
 +\frac{1}{2}(g^*)^2s^2V_{ss}
@@ -22,7 +22,7 @@ The notebook computes a one-state value function \(V(t,s)\), where \(s\) is the 
 \quad 0<t<T,\quad 0<s<s_{\max},\\
 V(T,s)={}&-e^{-\gamma s}.
 \end{aligned}
-\]
+$$
 
 The coefficients and friction terms used by the solver are
 
