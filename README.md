@@ -3,7 +3,7 @@ Numerical simulations of HJB equations for in the paper "Yield Farming for Liqui
 
 There are 3 example: 
 
-1. the baseline model: a constant-product AMM with constant model parameters
+1. *The baseline model:* a constant-product AMM with constant model parameters
 2. the endogenous APR model: a constant-product AMM with an APR functions that depends on the pool's TVL
 3. the v4 hook model: a concentrated-liquidity AMM with a hook that continuously repositions the liquidity range.
 
