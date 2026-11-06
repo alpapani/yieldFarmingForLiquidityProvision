@@ -5,10 +5,9 @@ This note summarizes the value-function PDE and finite-difference method impleme
 ## PDE
 
 The notebook computes a one-state value function $V(t,s)$, where $s$ is the staked-wealth state. Reading the drift, diffusion, reaction, and switching terms from `Uniswap_V3_MCA`, the controlled HJB equation is
-
 $$
 \begin{aligned}
-0={}&V_t
+0 ={}& V_t
 +\frac{1}{2}(g^*)^2s^2V_{ss}
 -\frac{\sigma^2s}{4D^*}V_s
 -\gamma\left(
@@ -16,11 +15,15 @@ $$
     -\frac{\kappa_{\mathrm{loc}}}{\ln^2(\alpha/x^*)}
 \right)V\\
 &+\max_{0\leq\omega\leq\bar\omega}
-  \left\{\omega\left[\lambda V_s+\gamma(1+\ell_\omega)V\right]\right\}
-+\max_{0\leq\nu\leq\bar\nu}
-  \left\{\nu\left[-V_s-\gamma(\lambda-\ell_\nu)V\right]\right\},
-\quad 0<t<T,\quad 0<s<s_{\max},\\
-V(T,s)={}&-e^{-\gamma s}.
+  \left\{
+    \omega\left[\lambda V_s+\gamma(1+\ell_\omega)V\right]
+  \right\}\\
+&+\max_{0\leq\nu\leq\bar\nu}
+  \left\{
+    \nu\left[-V_s-\gamma(\lambda-\ell_\nu)V\right]
+  \right\},
+\quad 0<t<T,\quad 0<s<s_{\max},\\[6pt]
+V(T,s) ={}& -e^{-\gamma s}.
 \end{aligned}
 $$
 
