@@ -35,7 +35,37 @@ c_{\mathrm{loc}}=\frac{c_{\mathrm{cost,true}}}{\text{scaling}},\qquad
 \kappa_{\mathrm{loc}}=\frac{\kappa}{\text{scaling}}.
 $$
 
-The model computes $x^\ast$, $D^\ast$, and $g^\ast$ from $(\bar a,\alpha,\sigma)$ before the time-stepping loop. The deposit rate $\omega$ and withdrawal rate $\nu$ are bounded controls. Their Hamiltonian terms are separable, so each is maximized independently.
+The model computes $x^\ast$, $D^\ast$, and $g^\ast$ from $(\bar a,\alpha,\sigma)$ before the time-stepping loop. It first defines
+
+$$
+\xi = \frac{2\bar a}{\sigma\ln\alpha}, \qquad \phi^\ast = \frac{1}{1+\sqrt{1-\alpha+\frac{\alpha\sigma}{2\xi}}}.
+$$
+
+The target price-to-center ratio is
+
+$$
+x^\ast = \alpha(\phi^\ast)^2.
+$$
+
+The normalized capital denominator at that target is
+
+$$
+D^\ast = 2-\phi^\ast-\frac{1}{\alpha\phi^\ast}.
+$$
+
+The staked-position volatility at that target is
+
+$$
+g^\ast = \frac{\sigma(1-\phi^\ast)}{D^\ast}.
+$$
+
+The notebook requires $\alpha>1$ and the interior regime $\xi_0<\xi<\xi_1$, with a positive square-root radicand, where
+
+$$
+\xi_0 = \frac{\sigma\sqrt{\alpha}}{4(\sqrt{\alpha}-1)}, \qquad \xi_1 = \frac{\sigma\alpha}{2(\alpha-1)}.
+$$
+
+The deposit rate $\omega$ and withdrawal rate $\nu$ are bounded controls. Their Hamiltonian terms are separable, so each is maximized independently.
 
 ## Numerical scheme
 
