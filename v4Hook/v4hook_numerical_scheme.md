@@ -1,4 +1,4 @@
-# PDE and numerical scheme
+# PDE and Numerical Scheme for Concentrated Liquidity Hook Model
 
 This note summarizes the value-function PDE and finite-difference method implemented by [`V3 New USD.ipynb`](./V3%20New%20USD.ipynb) in the v4 hook model.
 
