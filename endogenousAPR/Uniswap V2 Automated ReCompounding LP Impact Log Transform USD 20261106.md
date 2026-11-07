@@ -13,7 +13,7 @@ $$
 The value function is $V(t,x,z)$. The endogenous APR field used by the notebook is
 
 $$
-A(x,z)=\min\left(\frac{\beta_0}{(\beta_1(e^x+e^z)+\beta_2)^\eta},\;10\right),
+A(x,z)=\min\left(\frac{\beta_0}{(\beta_1(e^x+e^z)+\beta_2)^\eta},10\right),
 $$
 
 where the cap at $10$ is applied in the code. The non-control drifts in log space are
