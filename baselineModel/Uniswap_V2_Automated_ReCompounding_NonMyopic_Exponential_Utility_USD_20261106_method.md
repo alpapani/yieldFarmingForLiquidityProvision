@@ -15,10 +15,10 @@ $$
 Here $q$ is the coefficient multiplying $V_{SS}$ (one half of the instantaneous variance in the generator). With $V(t,S)$ denoting the value function, the interior HJB equation represented by the notebook is
 
 $$
-0=V_t+\max_{(\omega,\nu)\in\mathcal A}\left\{
+0=V_t+\max_{(\omega,\nu)\in\mathcal A}\left(
 q(S)V_{SS}+b(S,\omega,\nu)V_S+
 \gamma\left[\omega-\lambda\nu+c\,\mathbf 1_{\{\omega+\nu>0\}}\right]V
-\right\},\qquad 0<t<T,\quad 0<S<S_{\max}.
+\right),\qquad 0<t<T,\quad 0<S<S_{\max}.
 $$
 
 The implemented action set is the three-element set
@@ -52,7 +52,7 @@ These weights approximate the drift with one-sided upwinding and the second deri
 **Backward Bellman update:** For action $m\in\mathcal A$, let $r_m=\gamma[\omega_m-\lambda\nu_m+c\mathbf 1_{\{\omega_m+\nu_m>0\}}]$ and $\beta_m=\exp(\Delta t\,r_m)$. At each time step, the solver computes
 
 $$
-V_j^n=\max_{m\in\mathcal A}\left\{\beta_m\left(p_{+,j}^mV_{j+1}^{n+1}+p_{0,j}^mV_j^{n+1}+p_{-,j}^mV_{j-1}^{n+1}\right)\right\}.
+V_j^n=\max_{m\in\mathcal A}\left(\beta_m\left(p_{+,j}^mV_{j+1}^{n+1}+p_{0,j}^mV_j^{n+1}+p_{-,j}^mV_{j-1}^{n+1}\right)\right).
 $$
 
 This is an explicit, first-order time discretization of the HJB equation with the action maximization performed at every node and time level. The maximizing action index is stored as the policy. Only selected time slices of the value, policy, and spatial-gradient arrays are retained.
