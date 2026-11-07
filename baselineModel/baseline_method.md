@@ -1,4 +1,4 @@
-# PDE and Numerical Method for the Uniswap V2 Automated ReCompounding Model
+# PDE and Numerical Method for the Baseline Model
 
 This note describes the value-function equation and Markov-chain approximation implemented by [`Uniswap V2 Automated ReCompounding NonMyopic Exponential Utility USD 20261106.ipynb`](./Uniswap%20V2%20Automated%20ReCompounding%20NonMyopic%20Exponential%20Utility%20USD%2020261106.ipynb). The solver uses staked wealth as its single state variable and marches backward from the terminal utility.
 
