@@ -1,107 +1,83 @@
-# PDE and Numerical Scheme for Concentrated Liquidity Hook Model
+# PDE and Numerical Scheme for the USDC-WETH Hook Model
 
-This note summarizes the value-function PDE and finite-difference method implemented by [`V3 New USD.ipynb`](./V3%20New%20USD.ipynb) in the v4 hook model.
+This note describes the value-function PDE and finite-difference method implemented by [`Uniswap V4 Hook Model USDC-WETH-ETH.ipynb`](./Uniswap%20V4%20Hook%20Model%20USDC-WETH-ETH.ipynb). The model uses a single state variable $s$, the staked-wealth state (in ETH units for this parameterization), and value function $V(t,s)$.
 
 ## PDE
 
-The notebook computes a one-state value function $V(t,s)$, where $s$ is the staked-wealth state. Reading the drift, diffusion, reaction, and switching terms from `Uniswap_V3_MCA`, the controlled HJB equation is
+The notebook solves the controlled Hamilton-Jacobi-Bellman equation
 
 $$
-0 = V_t + \frac{1}{2}(g^\ast)^2s^2V_{ss} - \frac{\sigma^2s}{4D^\ast}V_s - \gamma\left(\frac{\bar a}{\ln\alpha}s - \frac{\kappa_{\mathrm{loc}}}{\ln^2(\alpha/x^\ast)}\right)V + H_\omega + H_\nu.
+0 = V_t + \frac{\sigma^2s^2}{8}V_{ss} + b_0(s)V_s + c_0(s)V + H_\omega + H_\nu,
 $$
 
-The deposit and withdrawal Hamiltonians are
+for $0<t<T$ and $0<s<s_{\max}$, with terminal condition
 
 $$
-H_\omega = \max_{0\leq\omega\leq\bar\omega} \omega\left[\lambda V_s + \gamma(1+\ell_\omega)V\right].
+V(T,s)=-e^{-\gamma s}.
 $$
 
-$$
-H_\nu = \max_{0\leq\nu\leq\bar\nu} \nu\left[-V_s - \gamma(\lambda-\ell_\nu)V\right].
-$$
-
-The equation holds for $0<t<T$ and $0<s<s_{\max}$, with terminal condition
+The uncontrolled drift and reaction coefficients are
 
 $$
-V(T,s) = -e^{-\gamma s}.
+b_0(s)=-\left[\frac{\sigma^2}{8(1-\alpha^{-1/2})} + \frac{(1-\lambda)\kappa}{E_\tau}\right]s,
+\qquad
+c_0(s)=-\gamma\left[\frac{\u005cbar a}{1-\alpha^{-1/2}}s-\frac{c_{r,\mathrm{loc}}}{E_\tau}\right].
 $$
 
-The coefficients and friction terms used by the solver are
+The deposit and withdrawal controls are independently optimized over bounded rates:
 
 $$
-\ell_\omega=\frac{c_{\mathrm{loc}}}{\bar\omega},\qquad
-\ell_\nu=\frac{c_{\mathrm{loc}}}{\bar\nu},\qquad
-c_{\mathrm{loc}}=\frac{c_{\mathrm{cost,true}}}{\text{scaling}},\qquad
-\kappa_{\mathrm{loc}}=\frac{\kappa}{\text{scaling}}.
+H_\omega=\max_{0\leq\omega\leq\bar\omega}\omega\left[\lambda V_s+\gamma(1+\ell_\omega)V\right],
+\qquad
+H_\nu=\max_{0\leq\nu\leq\bar\nu}\nu\left[-V_s-\gamma(\lambda-\ell_\nu)V\right].
 $$
 
-The model computes $x^\ast$, $D^\ast$, and $g^\ast$ from $(\bar a,\alpha,\sigma)$ before the time-stepping loop. It first defines
+Here
 
 $$
-\xi = \frac{2\bar a}{\sigma\ln\alpha}, \qquad \phi^\ast = \frac{1}{1+\sqrt{1-\alpha+\frac{\alpha\sigma}{2\xi}}}.
-$$
-
-The target price-to-center ratio is
-
-$$
-x^\ast = \alpha(\phi^\ast)^2.
-$$
-
-The normalized capital denominator at that target is
-
-$$
-D^\ast = 2-\phi^\ast-\frac{1}{\alpha\phi^\ast}.
-$$
-
-The staked-position volatility at that target is
-
-$$
-g^\ast = \frac{\sigma(1-\phi^\ast)}{D^\ast}.
-$$
-
-The notebook requires $\alpha>1$ and the interior regime $\xi_0<\xi<\xi_1$, with a positive square-root radicand, where
-
-$$
-\xi_0 = \frac{\sigma\sqrt{\alpha}}{4(\sqrt{\alpha}-1)}, \qquad \xi_1 = \frac{\sigma\alpha}{2(\alpha-1)}.
-$$
-
-The deposit rate $\omega$ and withdrawal rate $\nu$ are bounded controls. Their Hamiltonian terms are separable, so each is maximized independently.
-
-## Numerical scheme
-
-**Grid and terminal data:** Use a uniform spatial grid $s_i=i\Delta s$ and time grid $t_n=n\Delta t$. Initialize the terminal column with $V_i^N=-e^{-\gamma s_i}$.
-
-**Backward induction:** For $n=N-1,\ldots,0$, calculate the spatial slope from the next time level, $dV_i=(V_{i+1}^{n+1}-V_i^{n+1})/\Delta s$, and use the deposit and withdrawal switching expressions to select either the maximum control rate or zero (bang-bang controls).
-
-**Spatial operator:** The diffusion coefficient is $A_i=\tfrac12(g^\ast)^2s_i^2$. The drift is $B_i=-\sigma^2s_i/(4D^\ast)+\lambda\omega_i^n-\nu_i^n$, split into $B_i^+=\max(B_i,0)$ and $B_i^- =\max(-B_i,0)$ for upwinding. The reaction coefficient is
-
-```math
-C_i=-\gamma\left(\frac{\bar a}{\ln\alpha}s_i-\frac{\kappa_{\mathrm{loc}}}{\ln^2(\alpha/x^\ast)}\right)
-    +\gamma(1+\ell_\omega)\omega_i^n
-    -\gamma(\lambda-\ell_\nu)\nu_i^n.
-```
-
-**Explicit update:** The notebook forms
-
-```math
 \begin{aligned}
-p_{\mathrm{up},i}&=\frac{\Delta t A_i}{\Delta s^2}+\frac{\Delta t B_i^+}{\Delta s},\\[0pt]
-p_{\mathrm{down},i}&=\frac{\Delta t A_i}{\Delta s^2}+\frac{\Delta t B_i^-}{\Delta s},\\[0pt]
+ d&=\delta\ln\alpha,
+ &E_\tau&=\frac{2d}{\sigma^2}\tanh\left(\frac d2\right),\\
+ \kappa&=\frac{\alpha^{-(1-\delta)/2}-\alpha^{-(1+\delta)/2}}
+ {2\left(2-\alpha^{-(1-\delta)/2}-\alpha^{-(1+\delta)/2}\right)},\\
+ c_{\mathrm{cost,loc}}&=\frac{c_{\mathrm{cost,true}}}{\mathrm{scaling}},
+ &c_{r,\mathrm{loc}}&=\frac{c_{r,\mathrm{true}}}{\mathrm{scaling}},\\
+ \ell_\omega&=\frac{c_{\mathrm{cost,loc}}}{\bar\omega},
+ &\ell_\nu&=\frac{c_{\mathrm{cost,loc}}}{\bar\nu}.
+\end{aligned}
+$$
+
+The full drift and reaction terms in the discretization are $B=b_0(s)+\lambda\omega-\nu$ and $C=c_0(s)+\gamma(1+\ell_\omega)\omega-\gamma(\lambda-\ell_\nu)\nu$.
+
+## Numerical method
+
+**Grid and terminal data:** The solver uses a uniform spatial grid $s_i=i\Delta s$ on $[0,s_{\max}]$ and a uniform time grid. It initializes the terminal time column with $V_i^N=-e^{-\gamma s_i}$ and marches backward in time.
+
+**Control optimization:** At each step it estimates the spatial derivative using the forward difference
+
+$$
+D_sV_i^{n+1}=\frac{V_{i+1}^{n+1}-V_i^{n+1}}{\Delta s}.
+$$
+
+Each bounded control is bang-bang: it is set to its maximum rate when its switching expression is positive and to zero otherwise. The deposit switch is $\lambda D_sV_i^{n+1}+\gamma(1+\ell_\omega)V_i^{n+1}$; the withdrawal switch is $-D_sV_i^{n+1}-\gamma(\lambda-\ell_\nu)V_{i+1}^{n+1}$. The boundary controls are $\nu=0$ at $s=0$ and $\omega=0$ at $s=s_{\max}$.
+
+**Spatial operator and update:** The diffusion coefficient is $A_i=\sigma^2s_i^2/8$. The drift is split into $B_i^+=\max(B_i,0)$ and $B_i^- =\max(-B_i,0)$ for upwinding. The explicit update weights are
+
+$$
+\begin{aligned}
+p_{\mathrm{up},i}&=\frac{\Delta t A_i}{\Delta s^2}+\frac{\Delta t B_i^+}{\Delta s},\\
+p_{\mathrm{down},i}&=\frac{\Delta t A_i}{\Delta s^2}+\frac{\Delta t B_i^-}{\Delta s},\\
 p_{\mathrm{center},i}&=1-\frac{2\Delta t A_i}{\Delta s^2}
 -\frac{\Delta t(B_i^++B_i^-)}{\Delta s}+\Delta t C_i,
 \end{aligned}
-```
+$$
 
-then updates interior values by
+and interior values are updated by
 
-```math
-V_i^n=p_{\mathrm{up},i}V_{i+1}^{n+1}
-     +p_{\mathrm{down},i}V_{i-1}^{n+1}
-     +p_{\mathrm{center},i}V_i^{n+1}.
-```
+$$
+V_i^n=p_{\mathrm{up},i}V_{i+1}^{n+1}+p_{\mathrm{down},i}V_{i-1}^{n+1}+p_{\mathrm{center},i}V_i^{n+1}.
+$$
 
-**Boundaries:** At $s=0$, withdrawal is zero and the lower-boundary update omits a lower ghost node. At $s=s_{\max}$, deposit is zero and the solver uses $V_{I+1}^{n+1}=(V_I^{n+1})^2/V_{I-1}^{n+1}$ as an extrapolated upper ghost value, corresponding to zero second difference of $\ln(-V)$.
+At $s=0$, the lower-boundary update omits a lower ghost node. At $s=s_{\max}$, the solver uses $V_{I+1}^{n+1}=(V_I^{n+1})^2/V_{I-1}^{n+1}$ as an extrapolated upper ghost value, equivalent to zero second difference of $\ln(-V)$.
 
-**Time-step selection:** A CFL-style rate bound is computed from the maximum diffusion, drift, and reaction contributions; the time step is chosen no larger than its reciprocal.
-
-This is an explicit, first-order-in-time finite-difference scheme with central diffusion, upwind drift, and backward time marching from maturity.
+**Time-step selection and scheme:** The notebook estimates a maximum rate over the no-control, maximum-deposit, and maximum-withdrawal cases, using diffusion, absolute drift, and the negative part of the reaction coefficient. It sets $\Delta t_{\max}=1/R_{\max}$ and chooses an integer number of steps $N=\lceil T/\Delta t_{\max}\rceil$, so the actual $\Delta t=T/N$ does not exceed this CFL-style bound. This is an explicit, first-order-in-time scheme with central differencing for diffusion, upwind differencing for drift, and backward time marching from maturity.
