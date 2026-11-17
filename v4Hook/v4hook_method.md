@@ -21,7 +21,7 @@ The uncontrolled drift and reaction coefficients are
 $$
 b_0(s)=-\left[\frac{\sigma^2}{8(1-\alpha^{-1/2})} + \frac{(1-\lambda)\kappa}{E_\tau}\right]s,
 \qquad
-c_0(s)=-\gamma\left[\frac{\u005cbar a}{1-\alpha^{-1/2}}s-\frac{c_{r,\mathrm{loc}}}{E_\tau}\right].
+c_0(s)=-\gamma\left[\frac{\bar a}{1-\alpha^{-1/2}}s-\frac{c_{r,\mathrm{loc}}}{E_\tau}\right].
 $$
 
 The deposit and withdrawal controls are independently optimized over bounded rates:
