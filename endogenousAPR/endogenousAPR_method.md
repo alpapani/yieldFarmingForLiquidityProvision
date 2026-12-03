@@ -1,6 +1,17 @@
 # PDE and Numerical Scheme for the Endogenous-APR LP Model
 
-This note describes the value-function PDE and solver implemented by [`Uniswap V2 Automated ReCompounding LP Impact Log Transform USD 20261106.ipynb`](./Uniswap%20V2%20Automated%20ReCompounding%20LP%20Impact%20Log%20Transform%20USD%2020261106.ipynb). The solver works in log stake and log pool states and uses a two-dimensional explicit Markov-chain finite-difference approximation.
+This note describes the value-function PDE and CUDA solver implemented by the
+`*CUDA0.ipynb` notebooks in this directory. The notebooks delegate the HJB
+iteration to [`uniswap_v2_apr_cuda0.py`](./uniswap_v2_apr_cuda0.py), pin execution
+to CUDA device 0, and use a two-dimensional explicit Markov-chain
+finite-difference approximation in log stake and log pool states.
+
+The solver is shared by the USDC-WETH-USD, USDC-WETH-ETH, WBTC-USDC-USD,
+and WBTC-WETH-ETH variants. Each notebook supplies its pool-specific
+parameters and runs the model on the GPU through
+`run_single_simulation_cuda0(...)`. The kernel stores value and policy
+history snapshots and writes HDF5 results, while the notebooks handle
+deserialization and figure generation.
 
 ## PDE
 
@@ -49,7 +60,7 @@ $$
 \ell_\nu=\frac{c_{\mathrm{loc}}}{\bar\nu}.
 $$
 
-Inside each simulation, $c$, $\bar\omega$, and $\bar\nu$ are divided by `scaling_factor`; their ratios above therefore use the localized quantities. The yield parameters are also transformed before the APR field is evaluated: $\beta_0=\beta_{0,\mathrm{true}}M^{-\eta}$ and $\beta_2=\beta_{2,\mathrm{true}}/M$, with $M=$ `scaling_factor` and $\beta_1=1$.
+Inside each simulation, $c$, $\bar\omega$, and $\bar\nu$ are divided by `scaling_factor`; their ratios above therefore use the localized quantities. The yield parameters are also transformed before the APR field is evaluated: $\beta_0=\beta_{0,\mathrm{true}}M^{-\eta}$ and $\beta_2=\beta_{2,\mathrm{true}}/M$, with $M=$ `scaling_factor` and $\beta_1=1$. The implementation also scales $\gamma$ by $M$, i.e. $\gamma=\gamma_{\mathrm{true}}M$, before forming the terminal value and control Hamiltonians.
 
 The two control Hamiltonians are separable and linear in their respective rates, so the optimal controls are bang-bang. At each grid point the implementation selects $\omega=\bar\omega$ when
 
@@ -109,8 +120,52 @@ $$
 
 The next earlier value is the weighted sum of the four axial neighbors, the two diagonal neighbors (each with weight $p_{xz}$), and the center value. This is an explicit, first-order-in-time update with upwind advection, central second-order diffusion, and the mixed derivative represented by the diagonal transitions.
 
-**Boundaries:** At the lower $x$ and $z$ bounds, the update imposes state constraints by dropping outward transitions and the corresponding variance terms; withdrawal is explicitly zero at $x=x_{\min}$. At the upper bounds, the diffusion transitions are folded back into the domain to impose reflected/zero-normal-gradient closures. At $x=x_{\max}$ the deposit control is forced to zero and withdrawal is set to its maximum. The edges and corners have separately assembled transition weights so the stencil does not require ghost nodes.
+**Boundaries:** The CUDA kernel assembles the edges and corners without
+ghost nodes.
 
-**Time-step restriction:** A global drift-and-diffusion rate bound determines $\Delta t_{\max}$. The code takes $N=\lceil T/\Delta t_{\max}\rceil$ steps and resets $\Delta t=T/N$, ensuring the final step lands exactly at maturity while not exceeding the computed bound.
+- At $x=x_{\min}$, withdrawal is forced to zero and outward $x$ transitions
+  are omitted.
+- At $x=x_{\max}$, deposit is forced to zero and withdrawal is set to
+  $\bar\nu$. Right-edge $x$ diffusion is folded inward by doubling the
+  corresponding diffusion coefficient.
+- At $z=z_{\min}$, only inward/upward $z$ transitions are retained.
+- At $z=z_{\max}$, $z$ diffusion is reflected inward by doubling the
+  corresponding diffusion coefficient.
+- Mixed $xz$ transitions are retained at interior nodes and top-right
+  boundary nodes where the CUDA stencil lists them, and are omitted from
+  boundaries whose state-reflection formula does not include them.
+
+These rules make the edge and corner formulas differ from the generic
+interior stencil; $p_{\mathrm{stay}}$ is always recomputed so that the
+weights at that node sum to $1+\Delta t\,r$ before the center value is
+added.
+
+**Time-step restriction:** The CUDA implementation obtains a global bound
+from the maximum APR and grid extremes:
+
+$$
+b_x^{\max}=A_{\max}+(\lambda\bar\omega)e^{-x_{\min}}
++\frac{\sigma^2}{4},
+\qquad
+b_z^{\max}=(1+\epsilon)A_{\max}+\frac{\sigma^2}{8},
+$$
+
+where $A_{\max}$ is the capped APR evaluated at $(x_{\min},z_{\min})$ and
+$\bar\omega$ is already scaled. It computes
+
+$$
+\Delta t_{\max}^{-1}=
+\frac{b_x^{\max}}{\Delta x}
++\frac{b_z^{\max}}{\Delta z}
++\frac{\sigma^2}{4\Delta x^2}
++\frac{\sigma^2}{4\Delta z^2}
+-\frac{\sigma^2}{4\Delta x\Delta z}.
+$$
+
+The code takes $N=\lceil T/\Delta t_{\max}\rceil$ steps and resets
+$\Delta t=T/N$, ensuring the final step lands exactly at maturity while
+not exceeding the computed bound. It also reports a viscosity warning when
+$\max(\Delta x,\Delta z)\geq
+\sigma^2/(4\max(b_x^{\max},b_z^{\max}))$.
 
 **Grid-spacing implementation detail:** The notebook sets `dz = dx`, but constructs `z_grid` independently from `z_min` to `z_max` with `y_step` points. Thus the finite-difference operator assumes an isotropic log-space mesh even when $(z_{\max}-z_{\min})/y_{\mathrm{step}}$ differs from `dx`. The numerical spacing used by the stencil should be kept consistent with the coordinates in `z_grid` if the intended discretization is a uniform grid in each coordinate.
