@@ -50,7 +50,7 @@ $$
 The terminal value at maturity is
 
 $$
-V(T,x,z)=-\exp\!\left(-\gamma e^x\right).
+V(T,x,z)=-\exp\left(-\gamma e^x\right).
 $$
 
 The friction terms are calculated from the scaled model parameters as
