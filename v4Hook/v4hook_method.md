@@ -1,6 +1,17 @@
-# PDE and Numerical Scheme for the USDC-WETH Hook Model
+# PDE and Numerical Scheme for the Uniswap V4 Hook Model
 
-This note describes the value-function PDE and finite-difference method implemented by [`Uniswap V4 Hook Model USDC-WETH-ETH.ipynb`](./Uniswap%20V4%20Hook%20Model%20USDC-WETH-ETH.ipynb). The model uses a single state variable $s$, the staked-wealth state (in ETH units for this parameterization), and value function $V(t,s)$.
+This note describes the value-function PDE and finite-difference method
+implemented by the four pool variants in this folder:
+
+- [`Uniswap V4 Hook Model USDC-WETH-USD.ipynb`](./Uniswap%20V4%20Hook%20Model%20USDC-WETH-USD.ipynb)
+- [`Uniswap V4 Hook Model USDC-WETH-ETH.ipynb`](./Uniswap%20V4%20Hook%20Model%20USDC-WETH-ETH.ipynb)
+- [`Uniswap V4 Hook Model WBTC-USDC-USD.ipynb`](./Uniswap%20V4%20Hook%20Model%20WBTC-USDC-USD.ipynb)
+- [`Uniswap V4 Hook Model WBTC-WETH-ETH.ipynb`](./Uniswap%20V4%20Hook%20Model%20WBTC-WETH-ETH.ipynb)
+
+The model uses one state variable $s$, scaled staked wealth, and value
+function $V(t,s)$. Each notebook uses the same $\alpha$-sensitivity solver
+and replaces the pool-specific volatility, drift, cost, unit scaling, and
+stake bounds.
 
 ## PDE
 
@@ -32,7 +43,7 @@ H_\omega=\max_{0\leq\omega\leq\bar\omega}\omega\left[\lambda V_s+\gamma(1+\ell_\
 H_\nu=\max_{0\leq\nu\leq\bar\nu}\nu\left[-V_s-\gamma(\lambda-\ell_\nu)V\right].
 $$
 
-Here
+Here $\bar a$ is the pool-specific base drift parameter and
 
 $$
 \begin{aligned}
@@ -49,6 +60,16 @@ $$
 
 The full drift and reaction terms in the discretization are $B=b_0(s)+\lambda\omega-\nu$ and $C=c_0(s)+\gamma(1+\ell_\omega)\omega-\gamma(\lambda-\ell_\nu)\nu$.
 
+The notebooks scale physical quantities by $M=$ `scaling_factor`:
+$s_{\max}=s_{\max}^{\mathrm{true}}/M$,
+$\bar\omega=\bar\omega^{\mathrm{true}}/M$,
+$\bar\nu=\bar\nu^{\mathrm{true}}/M$,
+$c_{\mathrm{cost,loc}}=c_{\mathrm{cost,true}}/M$,
+$c_{r,\mathrm{loc}}=c_{r,\mathrm{true}}/M$, and
+$\gamma=\gamma_{\mathrm{true}}M$. All four variants use $I=1500$, $T=3$,
+$\lambda=0.997$, $\delta=0.5$, $M=15$ for USD units and $M=6000$ for ETH
+units, and six values of $\alpha$ for the sensitivity sweep.
+
 ## Numerical method
 
 **Grid and terminal data:** The solver uses a uniform spatial grid $s_i=i\Delta s$ on $[0,s_{\max}]$ and a uniform time grid. It initializes the terminal time column with $V_i^N=-e^{-\gamma s_i}$ and marches backward in time.
@@ -59,7 +80,13 @@ $$
 D_sV_i^{n+1}=\frac{V_{i+1}^{n+1}-V_i^{n+1}}{\Delta s}.
 $$
 
-Each bounded control is bang-bang: it is set to its maximum rate when its switching expression is positive and to zero otherwise. The deposit switch is $\lambda D_sV_i^{n+1}+\gamma(1+\ell_\omega)V_i^{n+1}$; the withdrawal switch is $-D_sV_i^{n+1}-\gamma(\lambda-\ell_\nu)V_{i+1}^{n+1}$. The boundary controls are $\nu=0$ at $s=0$ and $\omega=0$ at $s=s_{\max}$.
+Each bounded control is bang-bang: it is set to its maximum rate when its
+switching expression is positive and to zero otherwise. The deposit switch
+is $\lambda D_sV_i^{n+1}+\gamma(1+\ell_\omega)V_i^{n+1}$ for $i<I$. The
+withdrawal switch is
+$-D_sV_i^{n+1}-\gamma(\lambda-\ell_\nu)V_{i+1}^{n+1}$ for the interval
+$i=1,\ldots,I$. The boundary controls are $\nu=0$ at $s=0$ and $\omega=0$
+at $s=s_{\max}$.
 
 **Spatial operator and update:** The diffusion coefficient is $A_i=\sigma^2s_i^2/8$. The drift is split into $B_i^+=\max(B_i,0)$ and $B_i^- =\max(-B_i,0)$ for upwinding. The explicit update weights are
 
@@ -78,6 +105,25 @@ $$
 V_i^n=p_{\mathrm{up},i}V_{i+1}^{n+1}+p_{\mathrm{down},i}V_{i-1}^{n+1}+p_{\mathrm{center},i}V_i^{n+1}.
 $$
 
-At $s=0$, the lower-boundary update omits a lower ghost node. At $s=s_{\max}$, the solver uses $V_{I+1}^{n+1}=(V_I^{n+1})^2/V_{I-1}^{n+1}$ as an extrapolated upper ghost value, equivalent to zero second difference of $\ln(-V)$.
+At $s=0$, the lower-boundary update omits the lower ghost node and uses only
+the upward and center weights. At $s=s_{\max}$, the solver uses
+$V_{I+1}^{n+1}=(V_I^{n+1})^2/V_{I-1}^{n+1}$ as an extrapolated upper ghost
+value, equivalent to zero second difference of $\ln(-V)$.
 
-**Time-step selection and scheme:** The notebook estimates a maximum rate over the no-control, maximum-deposit, and maximum-withdrawal cases, using diffusion, absolute drift, and the negative part of the reaction coefficient. It sets $\Delta t_{\max}=1/R_{\max}$ and chooses an integer number of steps $N=\lceil T/\Delta t_{\max}\rceil$, so the actual $\Delta t=T/N$ does not exceed this CFL-style bound. This is an explicit, first-order-in-time scheme with central differencing for diffusion, upwind differencing for drift, and backward time marching from maturity.
+**Time-step selection and scheme:** For each $\alpha$ value, the notebook
+estimates a maximum rate over the no-control, maximum-deposit, and
+maximum-withdrawal cases:
+
+$$
+R=\frac{2A}{\Delta s^2}
++\frac{|B|}{\Delta s}
++\max(-C,0).
+$$
+
+It sets $\Delta t_{\max}=1/R_{\max}$ over all grid points and candidate
+actions, chooses $N=\lceil T/\Delta t_{\max}\rceil$, and uses
+$\Delta t=T/N$. The resulting scheme is explicit and first-order in time,
+uses central diffusion coefficients and upwind drift, and marches backward
+from maturity. The notebooks save 10,001 target-time indices on a uniform
+$[0,T]$ grid, then select the nearest internal step for each target,
+including repeated indices if a shorter internal step budget requires it.
