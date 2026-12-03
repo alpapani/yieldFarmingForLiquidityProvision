@@ -86,8 +86,8 @@ closures applied to the discrete transition stencil, rather than separately
 evaluated ghost-node equations.
 
 **Time-step restriction:** At each grid point the code uses
-$b=(a-\widilde\sigma^2/8)S+\lambda\omega-\nu$ and
-$q=\widehat\sigma^2S^2/8+10^{-10}$. A global bound based on the maximum drift
+$b=(a-\sigma^2/8)S+\lambda\omega-\nu$ and
+$q=\sigma^2S^2/8+10^{-10}$. A global bound based on the maximum drift
 and diffusion rates limits the spatial transition probabilities, and a second
 bound limits the exponential reaction multiplier:
 
