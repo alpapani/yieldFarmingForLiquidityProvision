@@ -1,18 +1,28 @@
 # PDE and Numerical Method for the Baseline Model
 
-This note describes the value-function equation and Markov-chain approximation implemented by [`Uniswap V2 Automated ReCompounding NonMyopic Exponential Utility USD 20261106.ipynb`](./Uniswap%20V2%20Automated%20ReCompounding%20NonMyopic%20Exponential%20Utility%20USD%2020261106.ipynb). The solver uses staked wealth as its single state variable and marches backward from the terminal utility.
+This note describes the value-function equation and Markov-chain approximation
+implemented by the four pool variants in this folder:
+
+- [`Uniswap V2 Baseline Model USDC-WETH-USD.ipynb`](./Uniswap%20V2%20Baseline%20Model%20USDC-WETH-USD.ipynb)
+- [`Uniswap V2 Baseline Model USDC-WETH-ETH.ipynb`](./Uniswap%20V2%20Baseline%20Model%20USDC-WETH-ETH.ipynb)
+- [`Uniswap V2 Baseline Model WBTC-USDC-USD.ipynb`](./Uniswap%20V2%20Baseline%20Model%20WBTC-USDC-USD.ipynb)
+- [`Uniswap V2 Baseline Model WBTC-WETH-ETH.ipynb`](./Uniswap%20V2%20Baseline%20Model%20WBTC-WETH-ETH.ipynb)
+
+Each notebook uses the same one-state HJB function and changes the pool
+units and parameter estimates. The solver uses scaled staked wealth as its
+state variable and marches backward from the terminal utility.
 
 ## PDE
 
-Let $S$ be scaled staked wealth, $a$ the exogenous asset drift, and $(\omega,\nu)$ the deposit and withdrawal rates. The controlled state drift and diffusion coefficient used in the generator are
+Let $S$ be scaled staked wealth, $a$ the exogenous asset drift, and $(\omega,\nu)$ the deposit and withdrawal rates. The controlled state drift and diffusion coefficient used by the implementation are
 
 $$
 b(S,\omega,\nu)=\left(a-\frac{\widetilde\sigma^2}{8}\right)S+\lambda\omega-\nu,
 \qquad
-q(S)=\frac{\widehat\sigma^2}{8}S^2.
+q(S)=\frac{\widehat\sigma^2}{8}S^2+10^{-10}.
 $$
 
-Here $q$ is the coefficient multiplying $V_{SS}$ (one half of the instantaneous variance in the generator). With $V(t,S)$ denoting the value function, the interior HJB equation represented by the notebook is
+Here $q$ is the coefficient multiplying $V_{SS}$ (one half of the instantaneous variance in the generator). The $10^{-10}$ term is a numerical floor added to the diffusion coefficient. With $V(t,S)$ denoting the value function, the interior HJB equation represented by the notebooks is
 
 $$
 0=V_t+\max_{(\omega,\nu)\in\mathcal A}\left(
@@ -21,19 +31,27 @@ q(S)V_{SS}+b(S,\omega,\nu)V_S+
 \right),\qquad 0<t<T,\quad 0<S<S_{\max}.
 $$
 
-The implemented action set is the three-element set
+The implemented action set is the fixed three-element set
 
 $$
 \mathcal A=\{(0,0),(\omega_{\max},0),(0,\nu_{\max})\}.
 $$
 
-Thus the code compares no action, maximum-rate deposit, and maximum-rate withdrawal; it does not optimize over every intermediate rate or permit depositing and withdrawing simultaneously. The indicator in the reaction term applies the transaction-cost adjustment whenever either action is active. The terminal condition is
+Thus the code compares no action, maximum-rate deposit, and maximum-rate withdrawal; it does not optimize over every intermediate rate or permit depositing and withdrawing simultaneously. The indicator in the reaction term applies the transaction-cost adjustment whenever either action is active. The value is negative exponential utility:
 
 $$
 V(T,S)=-\exp(-\gamma S).
 $$
 
-The notebook rescales the physical quantities before solving: $S_{\max}=S_{\max}^{\mathrm{true}}/M$, $\omega_{\max}=\omega_{\max}^{\mathrm{true}}/M$, $\nu_{\max}=\nu_{\max}^{\mathrm{true}}/M$, $c=c^{\mathrm{true}}/M$, and $\gamma=\gamma^{\mathrm{true}}M$, where $M$ is `scaling_factor`. The PDE above uses these localized values.
+The notebooks rescale physical quantities before solving:
+$S_{\max}=S_{\max}^{\mathrm{true}}/M$, $\omega_{\max}=\omega_{\max}^{\mathrm{true}}/M$,
+$\nu_{\max}=\nu_{\max}^{\mathrm{true}}/M$, $c=c^{\mathrm{true}}/M$, and
+$\gamma=\gamma^{\mathrm{true}}M$, where $M$ is `scaling_factor`.
+The PDE and HJB update above use these localized values. The four variants
+use $M=15$ for the USD pools, $M=6000$ for the ETH pools,
+$T=3$, $\lambda=0.997$, and 1501 grid points.
+Their pool-specific volatility, cost, drift, stake bounds, and unit-based
+maximum rates are initialized in each notebook.
 
 ## Numerical method
 
@@ -55,11 +73,23 @@ $$
 V_j^n=\max_{m\in\mathcal A}\left(\beta_m\left(p_{+,j}^mV_{j+1}^{n+1}+p_{0,j}^mV_j^{n+1}+p_{-,j}^mV_{j-1}^{n+1}\right)\right).
 $$
 
-This is an explicit, first-order time discretization of the HJB equation with the action maximization performed at every node and time level. The maximizing action index is stored as the policy. Only selected time slices of the value, policy, and spatial-gradient arrays are retained.
+This is an explicit, first-order time discretization of the HJB equation with the action maximization performed at every node and time level. The maximizing action index is stored as the policy. The spatial gradient is computed after the Bellman maximization: centered differences at interior nodes and one-sided differences at both boundaries.
 
-**Boundaries:** At $S=0$, the lower-going transition probability is folded into the upper-going probability. In addition, an action is marked inadmissible if its drift points strictly below the lower state boundary; its expected utility is set to $-\infty$ before maximizing. At $S=S_{\max}$, the upper-going probability is folded into the lower-going probability. These are reflecting/state-constraint closures applied to the discrete transition stencil, rather than separately evaluated ghost-node equations.
+Only selected time slices of the value, policy, and spatial-gradient arrays are retained. The notebooks request at most 10,001 saved slices; since the grid has 1501 points, this means that many coarse save indices are selected when a solve has enough internal steps.
 
-**Time-step restriction:** A global bound based on the maximum drift and diffusion rates limits the spatial transition probabilities, and a second bound limits the exponential reaction multiplier:
+**Boundaries:** At $S=0$, the lower-going transition probability is folded into
+the upper-going probability. In addition, an action is marked inadmissible if
+its drift at the lower boundary is negative; its expected value is set to
+$-\infty$ before maximizing. At $S=S_{\max}$, the upper-going probability is
+folded into the lower-going probability. These are reflecting/state-constraint
+closures applied to the discrete transition stencil, rather than separately
+evaluated ghost-node equations.
+
+**Time-step restriction:** At each grid point the code uses
+$b=(a-\widilde\sigma^2/8)S+\lambda\omega-\nu$ and
+$q=\widehat\sigma^2S^2/8+10^{-10}$. A global bound based on the maximum drift
+and diffusion rates limits the spatial transition probabilities, and a second
+bound limits the exponential reaction multiplier:
 
 $$
 \Delta t_{\max}=\min\left(\frac{(\Delta S)^2}{b_{\max}\Delta S+2q_{\max}+10^{-12}},\frac{1-10^{-6}}{\gamma(\omega_{\max}+c)}\right).
