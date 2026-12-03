@@ -17,9 +17,9 @@ state variable and marches backward from the terminal utility.
 Let $S$ be scaled staked wealth, $a$ the exogenous asset drift, and $(\omega,\nu)$ the deposit and withdrawal rates. The controlled state drift and diffusion coefficient used by the implementation are
 
 $$
-b(S,\omega,\nu)=\left(a-\frac{\widetilde\sigma^2}{8}\right)S+\lambda\omega-\nu,
+b(S,\omega,\nu)=\left(a-\frac{\sigma^2}{8}\right)S+\lambda\omega-\nu,
 \qquad
-q(S)=\frac{\widehat\sigma^2}{8}S^2+10^{-10}.
+q(S)=\frac{\sigma^2}{8}S^2+10^{-10}.
 $$
 
 Here $q$ is the coefficient multiplying $V_{SS}$ (one half of the instantaneous variance in the generator). The $10^{-10}$ term is a numerical floor added to the diffusion coefficient. With $V(t,S)$ denoting the value function, the interior HJB equation represented by the notebooks is
