@@ -8,7 +8,7 @@ finite-difference approximation in log stake and log pool states.
 The solver is shared by the USDC-WETH-USD, USDC-WETH-ETH, WBTC-USDC-USD,
 and WBTC-WETH-ETH variants. Each notebook supplies its pool-specific
 parameters and runs the model on the GPU through
-`run_single_simulation_cuda0(...)`. The kernel stores value and policy
+`run_sensitivity_studies(...)`. The kernel stores value and policy
 history snapshots and writes HDF5 results, while the notebooks handle
 deserialization and figure generation.
 
