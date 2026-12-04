@@ -1,16 +1,16 @@
 # PDE and Numerical Method for the Baseline Model
 
-This note describes the value-function equation and Markov-chain approximation
-implemented by the four pool variants in this folder:
+This note describes the value-function PDE solver implemented by the
+`*Numba.ipynb` notebooks in this directory. The notebooks delegate the HJB
+iteration to [`uniswap_v2_baseline_numba.py`](./uniswap_v2_baseline_numba.py), and use an explicit Markov-chain
+finite-difference approximation in log stake and log pool states.
 
-- [`Uniswap V2 Baseline Model USDC-WETH-USD.ipynb`](./Uniswap%20V2%20Baseline%20Model%20USDC-WETH-USD.ipynb)
-- [`Uniswap V2 Baseline Model USDC-WETH-ETH.ipynb`](./Uniswap%20V2%20Baseline%20Model%20USDC-WETH-ETH.ipynb)
-- [`Uniswap V2 Baseline Model WBTC-USDC-USD.ipynb`](./Uniswap%20V2%20Baseline%20Model%20WBTC-USDC-USD.ipynb)
-- [`Uniswap V2 Baseline Model WBTC-WETH-ETH.ipynb`](./Uniswap%20V2%20Baseline%20Model%20WBTC-WETH-ETH.ipynb)
-
-Each notebook uses the same one-state HJB function and changes the pool
-units and parameter estimates. The solver uses scaled staked wealth as its
-state variable and marches backward from the terminal utility.
+The solver is shared by the USDC-WETH-USD, USDC-WETH-ETH, WBTC-USDC-USD,
+and WBTC-WETH-ETH variants. Each notebook supplies its pool-specific
+parameters and runs the model on the GPU through
+`run_single_simulation_cuda0(...)`. The kernel stores value and policy
+history snapshots and writes HDF5 results, while the notebooks handle
+deserialization and figure generation.
 
 ## PDE
 
