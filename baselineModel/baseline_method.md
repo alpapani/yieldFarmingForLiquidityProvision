@@ -115,14 +115,14 @@ closures applied to the discrete transition stencil, rather than separately
 evaluated ghost-node equations.
 
 **Time-step restriction:** At each grid point the operator uses
-$b=(a-\tilde\sigma^2/8)S+\lambda\omega-\nu$ and
-$q=\hat\sigma^2S^2/8+10^{-10}$. For the spatial stability bound, the code
+$b=(a-\sigma^2/8)S+\lambda\omega-\nu$ and
+$q=\sigma^2S^2/8+10^{-10}$. For the spatial stability bound, the code
 sets
 
 $$
-b_{\max}=|a-\tilde\sigma^2/8|S_{\max}+\lambda\omega_{\max},
+b_{\max}=|a-\sigma^2/8|S_{\max}+\lambda\omega_{\max},
 \qquad
-q_{\max}^{\mathrm{CFL}}=\hat\sigma^2S_{\max}^2/8,
+q_{\max}^{\mathrm{CFL}}=\sigma^2S_{\max}^2/8,
 $$
 
 where $q_{\max}^{\mathrm{CFL}}$ does not include the $10^{-10}$ operator
