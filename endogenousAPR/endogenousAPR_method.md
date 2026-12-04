@@ -112,6 +112,7 @@ The mixed-diffusion transitions go to the northeast and southwest diagonal neigh
 $$
 r=\gamma\omega(1+\ell_\omega)-\gamma\nu(\lambda-\ell_\nu),
 $$
+
 which is added to the center weight:
 
 $$
