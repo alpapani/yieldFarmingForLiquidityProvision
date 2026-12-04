@@ -1,20 +1,24 @@
 # PDE and Numerical Scheme for the Uniswap V4 Hook Model
 
-This note describes the value-function PDE solver implemented by the
-`*Numba.ipynb` notebooks in this directory. The notebooks delegate the HJB
-iteration to [`uniswap_v4_hook_numba.py`](./uniswap__v4_hook_numba.py), and use an explicit Markov-chain
-finite-difference approximation in log stake and log pool states.
+This note describes the value-function PDE solver used by the `*Numba.ipynb`
+notebooks in this directory. The notebooks import
+[`uniswap_v4_hook_numba.py`](./uniswap_v4_hook_numba.py) and call
+`run_alpha_sensitivity(...)`, which solves each case with `Uniswap_V3_MCA(...)`.
+The solver uses an explicit finite-difference scheme on a uniform grid of
+scaled stake $s$; it does not evolve a log-stake or pool-price state. The
+notebooks also construct a pool-price mesh for derived plots.
 
 The solver is shared by the USDC-WETH-USD, USDC-WETH-ETH, WBTC-USDC-USD,
 and WBTC-WETH-ETH variants. Each notebook supplies its pool-specific
-parameters and runs the model on the GPU through
-`run_sensitivity_studies(...)`. The kernel stores value and policy
-history snapshots and writes HDF5 results, while the notebooks handle
-deserialization and figure generation.
+parameters and six $[?25l]\alpha$[?25h sensitivity values. The HJB kernel is Numba-compiled CPU code, and
+sensitivity cases run concurrently with a thread pool. Each case writes a
+compressed `Alpha_sensitivity_<index>_<parameter_set>.npz` file containing the
+value and control histories (`V`, `Opt_Omega`, `Opt_Nu`) and run metadata; the
+notebooks load these files for analysis and figure generation.
 
 ## PDE
 
-The notebook solves the controlled Hamilton-Jacobi-Bellman equation
+The solver implements the controlled Hamilton-Jacobi-Bellman equation
 
 $$
 0 = V_t + \frac{\sigma^2s^2}{8}V_{ss} + b_0(s)V_s + c_0(s)V + H_\omega + H_\nu,
@@ -42,6 +46,9 @@ H_\omega=\max_{0\leq\omega\leq\bar\omega}\omega\left[\lambda V_s+\gamma(1+\ell_\
 H_\nu=\max_{0\leq\nu\leq\bar\nu}\nu\left[-V_s-\gamma(\lambda-\ell_\nu)V\right].
 $$
 
+In the discrete solver each control independently selects zero or its maximum,
+so both may be active at the same grid point.
+
 Here $\bar a$ is the pool-specific base drift parameter and
 
 $$
@@ -57,7 +64,9 @@ $$
 \end{aligned}
 $$
 
-The full drift and reaction terms in the discretization are $B=b_0(s)+\lambda\omega-\nu$ and $C=c_0(s)+\gamma(1+\ell_\omega)\omega-\gamma(\lambda-\ell_\nu)\nu$.
+The full drift and reaction terms in the discretization are
+$B=b_0(s)+\lambda\omega-\nu$ and
+$C=c_0(s)+\gamma(1+\ell_\omega)\omega-\gamma(\lambda-\ell_\nu)\nu$.
 
 The notebooks scale physical quantities by $M=$ `scaling_factor`:
 $s_{\max}=s_{\max}^{\mathrm{true}}/M$,
@@ -71,23 +80,33 @@ units, and six values of $\alpha$ for the sensitivity sweep.
 
 ## Numerical method
 
-**Grid and terminal data:** The solver uses a uniform spatial grid $s_i=i\Delta s$ on $[0,s_{\max}]$ and a uniform time grid. It initializes the terminal time column with $V_i^N=-e^{-\gamma s_i}$ and marches backward in time.
+**Grid and terminal data:** The solver uses a uniform spatial grid
+$s_i=i\Delta s$ on $[0,s_{\max}]$ and a uniform time grid. It initializes
+the terminal time column with $V_i^N=-e^{-\gamma s_i}$ and marches backward
+in time.
 
-**Control optimization:** At each step it estimates the spatial derivative using the forward difference
+**Control optimization:** The deposit switch uses the forward difference
 
 $$
-D_sV_i^{n+1}=\frac{V_{i+1}^{n+1}-V_i^{n+1}}{\Delta s}.
+D_s^+V_i^{n+1}=\frac{V_{i+1}^{n+1}-V_i^{n+1}}{\Delta s}
 $$
 
-Each bounded control is bang-bang: it is set to its maximum rate when its
-switching expression is positive and to zero otherwise. The deposit switch
-is $\lambda D_sV_i^{n+1}+\gamma(1+\ell_\omega)V_i^{n+1}$ for $i<I$. The
-withdrawal switch is
-$-D_sV_i^{n+1}-\gamma(\lambda-\ell_\nu)V_{i+1}^{n+1}$ for the interval
-$i=1,\ldots,I$. The boundary controls are $\nu=0$ at $s=0$ and $\omega=0$
-at $s=s_{\max}$.
+and is $\lambda D_s^+V_i^{n+1}+\gamma(1+\ell_\omega)V_i^{n+1}$ for
+$i<I$. The withdrawal switch uses the backward difference
 
-**Spatial operator and update:** The diffusion coefficient is $A_i=\sigma^2s_i^2/8$. The drift is split into $B_i^+=\max(B_i,0)$ and $B_i^- =\max(-B_i,0)$ for upwinding. The explicit update weights are
+$$
+D_s^-V_i^{n+1}=\frac{V_i^{n+1}-V_{i-1}^{n+1}}{\Delta s}
+$$
+
+and is $-D_s^-V_i^{n+1}-\gamma(\lambda-\ell_\nu)V_i^{n+1}$ for
+$i=1,\ldots,I$. A control is set to its maximum rate when its switch is
+positive and to zero otherwise. The boundary controls are $\nu=0$ at $s=0$
+and $\omega=0$ at $s=s_{\max}$.
+
+**Spatial operator and update:** The diffusion coefficient is
+$A_i=\sigma^2s_i^2/8$. The drift is split into
+$B_i^+=\max(B_i,0)$ and $B_i^- =\max(-B_i,0)$ for upwinding. The explicit
+update weights are
 
 $$
 \begin{aligned}
@@ -110,8 +129,8 @@ $V_{I+1}^{n+1}=(V_I^{n+1})^2/V_{I-1}^{n+1}$ as an extrapolated upper ghost
 value, equivalent to zero second difference of $\ln(-V)$.
 
 **Time-step selection and scheme:** For each $\alpha$ value, the notebook
-estimates a maximum rate over the no-control, maximum-deposit, and
-maximum-withdrawal cases:
+estimates a maximum rate over the no-control, maximum-deposit-only, and
+maximum-withdrawal-only cases:
 
 $$
 R=\frac{2A}{\Delta s^2}
@@ -119,10 +138,12 @@ R=\frac{2A}{\Delta s^2}
 +\max(-C,0).
 $$
 
-It sets $\Delta t_{\max}=1/R_{\max}$ over all grid points and candidate
-actions, chooses $N=\lceil T/\Delta t_{\max}\rceil$, and uses
-$\Delta t=T/N$. The resulting scheme is explicit and first-order in time,
-uses central diffusion coefficients and upwind drift, and marches backward
-from maturity. The notebooks save 10,001 target-time indices on a uniform
-$[0,T]$ grid, then select the nearest internal step for each target,
-including repeated indices if a shorter internal step budget requires it.
+This CFL estimate does not include the simultaneous deposit-and-withdrawal
+case, although the HJB kernel can select both controls independently. The
+notebook sets $\Delta t_{\max}=1/R_{\max}$ over the grid and the cases above,
+chooses $N=\lceil T/\Delta t_{\max}\rceil$, and uses $\Delta t=T/N$. The
+resulting scheme is explicit and first-order in time, uses central diffusion
+coefficients and upwind drift, and marches backward from maturity. The
+notebooks map 10,001 uniformly spaced target times on $[0,T]$ to the nearest
+internal step; repeated indices can therefore occur when the internal step
+count is smaller than the number of targets.
