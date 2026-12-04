@@ -1,17 +1,16 @@
 # PDE and Numerical Scheme for the Uniswap V4 Hook Model
 
-This note describes the value-function PDE and finite-difference method
-implemented by the four pool variants in this folder:
+This note describes the value-function PDE solver implemented by the
+`*Numba.ipynb` notebooks in this directory. The notebooks delegate the HJB
+iteration to [`uniswap_v4_hook_numba.py`](./uniswap__v4_hook_numba.py), and use an explicit Markov-chain
+finite-difference approximation in log stake and log pool states.
 
-- [`Uniswap V4 Hook Model USDC-WETH-USD.ipynb`](./Uniswap%20V4%20Hook%20Model%20USDC-WETH-USD.ipynb)
-- [`Uniswap V4 Hook Model USDC-WETH-ETH.ipynb`](./Uniswap%20V4%20Hook%20Model%20USDC-WETH-ETH.ipynb)
-- [`Uniswap V4 Hook Model WBTC-USDC-USD.ipynb`](./Uniswap%20V4%20Hook%20Model%20WBTC-USDC-USD.ipynb)
-- [`Uniswap V4 Hook Model WBTC-WETH-ETH.ipynb`](./Uniswap%20V4%20Hook%20Model%20WBTC-WETH-ETH.ipynb)
-
-The model uses one state variable $s$, scaled staked wealth, and value
-function $V(t,s)$. Each notebook uses the same $\alpha$-sensitivity solver
-and replaces the pool-specific volatility, drift, cost, unit scaling, and
-stake bounds.
+The solver is shared by the USDC-WETH-USD, USDC-WETH-ETH, WBTC-USDC-USD,
+and WBTC-WETH-ETH variants. Each notebook supplies its pool-specific
+parameters and runs the model on the GPU through
+`run_sensitivity_studies(...)`. The kernel stores value and policy
+history snapshots and writes HDF5 results, while the notebooks handle
+deserialization and figure generation.
 
 ## PDE
 
